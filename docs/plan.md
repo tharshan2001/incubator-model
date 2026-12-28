@@ -4,7 +4,7 @@ Dec 28, 2026 · @Tharshan
 
 ## Build a 60-egg automatic 12 V incubator
 
-Build an ESP32-controlled incubator with a tilting tray, a small LCD and three buttons, with no app needed. After you load the eggs and press start, it controls heat, humidity and turning by itself. On day 18 you move the eggs down to the hatching floor. Parts should cost about Rs 13,810, and the target selling price is Rs 22,000. Battery backup is sold as an extra. Part costs are estimates until you get shop quotes.
+Build an ESP32-controlled incubator with a tilting tray, a small LCD and three buttons, with no app needed. After you load the eggs and press start, it controls heat, humidity and turning by itself. On day 18 you move the eggs down to the hatching floor. Parts should cost at least Rs 16,145, and the target selling price is Rs 22,000. Battery backup is sold as an extra. Part costs are estimates until you get shop quotes.
 
 **Status:** design only. The two fans, heater control and sensor position come from a [computer simulation](simulation.md), not a real test. Build and test one unit before buying parts for more.
 
@@ -40,8 +40,8 @@ There is no clear price gap. Local sellers already advertise automatic incubator
 | Three push buttons | 150 |
 | 5 V ultrasonic mist module, for automatic humidity ([Tronic.lk price](https://tronic.lk/product/ultrasonic-mist-maker-microusb-fogger-atomizer-humidifi)) | 750 |
 | Water bottle, wick and mist port (estimate) | 100 |
-| Two MOSFET modules (heater, motor) and a relay (mist) (estimate) | 500 |
-| 12 V to 5 V converter, at least 2 A | 300 |
+| Two logic-level MOSFET modules (heater, motor) and a relay (mist) (estimate) | 500 |
+| 12 V to 5 V converter, at least 2 A (LM2596, Duino.lk price) | 480 |
 | Buzzer | 100 |
 | Turning motor, 12 V, 10 RPM geared, slowed by the ESP32 (Duino.lk price) | 990 |
 | Egg tray and linkage | 1,000 |
@@ -49,9 +49,16 @@ There is no clear price gap. Local sellers already advertise automatic incubator
 | 45 °C cut-off switch, fuse, wire, power switch | 600 |
 | W1209 safety thermostat (Duino.lk price) | 590 |
 | Wire mesh and water tray | 500 |
-| **Total (battery not included)** | **13,810** |
+| Control case, 175 × 95 × 34 mm (Duino.lk price) | 790 |
+| Power cord for the adapter (Duino.lk price) | 590 |
+| Dot board (Duino.lk, highest price listed) | 440 |
+| Two fan guards (Duino.lk, highest price listed) | 320 |
+| 4.7 kΩ resistors for the DS18B20 (Duino.lk price) | 15 |
+| **Total (battery not included)** | **16,145** |
 
-Not priced yet: screws, connectors, circuit board, heater and fan bracket, heat shield, fan guards, motor cover, control case, and the extra cost of a fine 10 mm mesh.
+Not priced yet: screws, connectors, glue and sealant, heater and fan bracket, heat shield, motor cover, and the extra cost of a fine 10 mm mesh.
+
+Do not use the common IRF520 MOSFET module for the heater. The ESP32's 3.3 V signal cannot switch it fully on, so it can overheat. Use a module that works from 3.3 V and handles at least 10 A.
 
 The clock module was removed to save about Rs 1,050 (shop price). The ESP32 saves the incubation time to its memory instead. The count pauses while the power is off, so lockdown comes later by the total length of the power cuts. With the battery kit the ESP32 keeps running, so the count does not pause until the battery is empty.
 
@@ -126,27 +133,27 @@ Strict clearance checks passed at 13 tilt angles for 30, 60 and 88 eggs. This ch
 
 ## Selling price and profit
 
-At Rs 22,000 each unit leaves about Rs 5,690, before the small parts that are not priced yet.
+At Rs 22,000 each unit leaves about Rs 3,355, before the small parts that are not priced yet.
 
 | Per unit | Rs |
 | --- | --- |
 | Selling price | 22,000 |
-| Parts | 13,810 |
+| Parts | 16,145 |
 | Assembly and testing labour | 1,500 |
 | Warranty and delivery reserve | 1,000 |
-| **Profit** | **5,690** |
+| **Profit** | **3,355** |
 
 Profit is sensitive to price and to the parts not priced yet:
 
 | Selling price (Rs) | Profit at plan cost (Rs) | Profit if parts cost Rs 1,500 more (Rs) |
 | --- | --- | --- |
-| 18,000 | 1,690 | 190 |
-| 22,000 | 5,690 | 4,190 |
-| 26,000 | 9,690 | 8,190 |
+| 18,000 | -645 | -2,145 |
+| 22,000 | 3,355 | 1,855 |
+| 26,000 | 7,355 | 5,855 |
 
-Advertising and design time are not included. Replacing one failed unit costs about as much as the profit from two to three sales.
+Advertising and design time are not included. Replacing one failed unit costs about as much as the profit from five sales.
 
-A batch of 5 needs about Rs 69,050 for parts. Do not buy it until the checks in the launch plan pass. A basic manual model with a W1209 thermostat instead of the electronics needs about Rs 8,500.
+A batch of 5 needs about Rs 80,725 for parts. Do not buy it until the checks in the launch plan pass. A basic manual model with a W1209 thermostat instead of the electronics needs about Rs 9,400.
 
 ## Battery backup (extra charge)
 
@@ -173,13 +180,13 @@ The extra profit is about Rs 3,700. For longer cuts, a [42 Ah battery at Rs 22,5
 4. Weeks 4–9: two 21-day test hatches, ideally beside a rival's machine.
 5. Then decide. Build 5 units only if all of these are true:
    - It hatches as well as the rival machine.
-   - The real parts cost is under about Rs 14,000.
+   - The real parts cost is under about Rs 14,000. The current list is already about Rs 2,145 over this, so cut costs or change this limit and the selling price.
    - At least 5 buyers pay a deposit at Rs 22,000.
 6. If it goes ahead, include a written warranty of at least 6 months and a printed guide in Sinhala and Tamil. If not, stop or keep it for your own use.
 
 **Risks**
 
-- **Competition:** rivals already sell similar machines, some with a longer warranty. A price cut to Rs 18,000 would remove most of the profit.
+- **Competition:** rivals already sell similar machines, some with a longer warranty. A price cut to Rs 18,000 would lose money on every unit.
 - **Rules:** 12 V adapters need the SLS mark. A Pettah shop was [fined Rs 100,000 in October 2026](https://www.newswire.lk/dc6k) over 98 unmarked ones. Electrical products also need a [minimum 6-month warranty](https://www.newswire.lk/brom). Confirm both with the Consumer Affairs Authority, and ask whether the finished incubator needs approval.
 - **Battery demand:** the kit brings the total price to Rs 44,500, while Dialcom lists a 128-egg machine at Rs 52,900. Ask buyers before stocking batteries.
 - **Cold areas:** do not sell in Nuwara Eliya or similar places yet. In the simulation the 40 W heater could not keep up there.
