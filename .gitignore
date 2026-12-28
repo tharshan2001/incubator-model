@@ -1,0 +1,7 @@
+.DS_Store
+__pycache__/
+video/node_modules/
+video/m.glb
+video/video*.mp4
+video/audio.wav
+video/package*.json

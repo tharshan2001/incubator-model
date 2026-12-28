@@ -1,0 +1,103 @@
+<!doctype html><meta charset="utf-8"><body style="margin:0;width:1280px;height:720px;overflow:hidden;background:#05070b;font-family:Poppins,'DejaVu Sans',sans-serif;color:#fff">
+<div id="cap" style="position:fixed;left:56px;bottom:44px;text-shadow:0 2px 12px #000"><div id="h" style="font-size:40px;font-weight:600"></div><div id="p" style="font-size:22px;color:#d5dbe6;margin-top:4px"></div></div>
+<div id="fade" style="position:fixed;inset:0;background:#000;opacity:0"></div>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script>
+<script type="module">
+import * as T from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+const r=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});r.setSize(1280,720);r.localClippingEnabled=true;r.toneMapping=T.ACESFilmicToneMapping;document.body.prepend(r.domElement);
+const s=new T.Scene();s.background=new T.Color(0x0b0f17);s.environment=new T.PMREMGenerator(r).fromScene(new RoomEnvironment()).texture;s.environmentIntensity=.7;
+const c=new T.PerspectiveCamera(34,16/9,.02,20);
+const sun=new T.DirectionalLight(0xfff1dd,.9);sun.position.set(1,2,1.5);s.add(sun);
+const rt=new T.WebGLRenderTarget(1280,720,{type:T.HalfFloatType,samples:4});rt.depthTexture=new T.DepthTexture(1280,720,T.UnsignedIntType);
+const frt=new T.WebGLRenderTarget(640,360,{type:T.HalfFloatType});
+const vs=`varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}`;
+const fog=new T.ShaderMaterial({uniforms:{tDepth:{value:rt.depthTexture},invPV:{value:new T.Matrix4()},eye:{value:new T.Vector3()},haze:{value:0},field:{value:0},time:{value:0}},vertexShader:vs,fragmentShader:`uniform sampler2D tDepth;uniform mat4 invPV;uniform vec3 eye;uniform float haze,field,time;varying vec2 vUv;
+const vec3 LO=vec3(-.32,0.,-.18),HI=vec3(.32,.34,.18);
+const vec3 LAMP=vec3(-.265,.255,0.);                 // heater
+float hash(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+float noise(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);
+ return mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),
+            mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y),f.z);}
+void main(){
+ float d=texture2D(tDepth,vUv).x;
+ vec4 w=invPV*vec4(vUv*2.-1.,d*2.-1.,1.);vec3 hit=w.xyz/w.w;
+ vec3 rd=hit-eye;float tMax=length(rd);rd/=tMax;
+ vec3 t0=(LO-eye)/rd,t1=(HI-eye)/rd,a=min(t0,t1),b=max(t0,t1);
+ float tn=max(max(a.x,a.y),max(a.z,0.)),tf=min(min(b.x,b.y),min(b.z,tMax));
+ vec3 sum=vec3(0);float tr=1.;
+ if(tf>tn){
+  float dt=(tf-tn)/30.,t=tn+dt*hash(vec3(gl_FragCoord.xy,1.));
+  for(int i=0;i<30;i++){
+   vec3 p=eye+rd*t;t+=dt;
+   // single scattering from the heater lamp, Henyey-Greenstein phase
+   vec3 L=LAMP-p;float r2=dot(L,L);float mu=dot(rd,normalize(L));float g=.45;
+   float phase=(1.-g*g)/pow(1.+g*g-2.*g*mu,1.5)/12.566;
+   float sh=haze*.9*(.6+.8*noise(p*28.+vec3(-time*.5,0.,0.)));
+   vec3 inS=vec3(1.,.82,.6)*sh*phase*(.09/(r2+.025))*3.+vec3(.55,.65,.8)*sh*.05;
+   // warm jet leaving the heater, widening and sinking along the box
+   float x=(p.x+.27)/.56;
+   float cy=mix(.255,.14,smoothstep(.05,.9,x));float wid=mix(.035,.13,clamp(x,0.,1.));
+   float q=length(vec2(p.y-cy,p.z*.8))/wid;
+   float n=noise(p*34.-vec3(time*3.,time*.6,0.))*.7+noise(p*80.-vec3(time*6.,0.,0.))*.3;
+   float rho=field*step(0.,x)*exp(-q*q)*(1.-.6*clamp(x,0.,1.))*smoothstep(.2,.85,n)*14.;
+   float heat=clamp(1.-x*1.1,0.,1.);
+   vec3 hc=heat>.5?mix(vec3(1.,.75,.1),vec3(1.,.2,.05),heat*2.-1.):mix(vec3(.1,.55,1.),vec3(1.,.75,.1),heat*2.);
+   float ext=sh*.55+rho;
+   sum+=tr*(inS+hc*rho*.9)*dt;
+   tr*=exp(-ext*dt);
+  }
+ }
+ gl_FragColor=vec4(sum,tr);
+}`,depthTest:false,depthWrite:false});
+const comp=new T.ShaderMaterial({uniforms:{a:{value:rt.texture},f:{value:frt.texture}},vertexShader:vs,fragmentShader:`uniform sampler2D a,f;varying vec2 vUv;void main(){vec4 v=texture2D(f,vUv);gl_FragColor=vec4(texture2D(a,vUv).rgb*v.a+v.rgb,1.);
+#include <tonemapping_fragment>
+#include <colorspace_fragment>
+}`,depthTest:false,depthWrite:false});
+const q=new T.Mesh(new T.PlaneGeometry(2,2),fog),qs=new T.Scene();qs.add(q);const qc=new T.OrthographicCamera(-1,1,1,-1,0,1);
+const front=new T.Plane(new T.Vector3(0,0,-1),.25),side=new T.Plane(new T.Vector3(-1,0,0),.4);
+const sm=x=>{x=Math.min(1,Math.max(0,x));return x*x*(3-2*x)},ramp=(t,a,b)=>sm((t-a)/(b-a));
+const mm=.001,ex=250,ey=150,zp=(66+.695*ey),cr=35,arm=50,rl=91,cy=90,cz=zp-arm;
+const G=(x,y,z)=>new T.Vector3(x*mm,z*mm,-y*mm);   // model mm (Z up) -> glTF
+function link(t){const a=t*Math.PI/180,ay=arm*Math.sin(a),az=zp-arm*Math.cos(a),dy=ay-cy,dz=az-cz,d=Math.hypot(dy,dz),k=(cr*cr-rl*rl+d*d)/(2*d),h=Math.sqrt(cr*cr-k*k);return{ay,az,py:cy+(k*dy+h*dz)/d,pz:cz+(k*dz-h*dy)/d}}
+function bar(mat,rad){const m=new T.Mesh(new T.CylinderGeometry(rad*mm,rad*mm,1,20),mat);s.add(m);return m}
+function place(m,a,b){const d=b.clone().sub(a);m.position.copy(a).addScaledVector(d,.5);m.scale.y=d.length();m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.normalize())}
+const keys=[[0,[1.0,.6,1.45],[0,.14,0]],[3.8,[.2,.42,1.35],[0,.15,0]],[6.8,[.55,.75,1.15],[0,.13,0]],[7.8,[1.15,.42,.62],[.17,.14,0]],[12.6,[1.02,.5,.78],[.17,.14,0]],[13.8,[.28,.55,1.15],[-.04,.16,0]],[16.8,[-.22,.46,1.12],[-.04,.17,0]],[18,[.6,.72,1.22],[0,.12,0]],[21,[.85,.65,1.25],[0,.12,0]]];
+const caps=[[.3,3.8,'Automatic egg incubator','60 eggs · ESP32 controlled'],[4.2,7.1,'Inside the box','Tray, heater and fan, water tray below'],[7.5,13,'Automatic egg turning','Tilts both ways · real turns are hourly, sped up here'],[13.4,17,'Warm air circulation','Illustration, not a temperature simulation'],[17.6,21,'Designed for 37.5 °C','Separate safety cut-off · turning stops on day 18']];
+let M={},pivot,rod,crank,blades,lcdTex;const lcd=document.createElement('canvas');lcd.width=432;lcd.height=156;
+function drawLcd(t){const g=lcd.getContext('2d');g.fillStyle='#1d6b2a';g.fillRect(0,0,432,156);g.fillStyle='#d8ffd0';g.font='bold 40px monospace';g.fillText('T 37.5C  H 52%',26,65);g.fillText(t>7.5&&t<12.8?'TURNING...':'DAY 07  AUTO',26,122);lcdTex.needsUpdate=true}
+new GLTFLoader().load('m.glb',g=>{const root=g.scene;s.add(root);root.children.forEach(o=>M[o.name]=o);
+ const mat=n=>{let m;M[n].traverse(o=>{if(o.material)m=o.material});return m};
+ M.body.traverse(o=>{if(o.material){o.material=o.material.clone();o.material.clippingPlanes=[front,side];o.material.side=T.DoubleSide}});
+ pivot=new T.Group();pivot.position.copy(G(0,0,zp));s.add(pivot);pivot.updateMatrixWorld();
+ Object.keys(M).filter(n=>/^(tray|tray_arm|egg_\d+)$/.test(n)).forEach(n=>pivot.attach(M[n]));
+ M.link_rod.visible=M.crank.visible=M.fan.visible=false;rod=bar(mat('link_rod'),4);crank=bar(mat('crank'),6);
+ const fm=mat('fan').clone();fm.map=null;fm.color.set(0x1b1d22);const fx=-320+12.5,fz=(zp+.695*ey+66)-85,fan=new T.Group();fan.position.copy(G(fx,0,fz));s.add(fan);
+ const sh=new T.Shape();sh.moveTo(-.04,-.04);sh.lineTo(.04,-.04);sh.lineTo(.04,.04);sh.lineTo(-.04,.04);const hole=new T.Path();hole.absarc(0,0,.034,0,Math.PI*2);sh.holes.push(hole);
+ const fr=new T.Mesh(new T.ExtrudeGeometry(sh,{depth:.025,bevelSize:.002,bevelThickness:.002,curveSegments:32}),fm);fr.rotation.y=Math.PI/2;fr.position.x=-.0125;fan.add(fr);
+ blades=new T.Group();fan.add(blades);const hub=new T.Mesh(new T.CylinderGeometry(.013,.013,.022,24),fm);hub.rotation.z=Math.PI/2;blades.add(hub);
+ const bm=new T.MeshStandardMaterial({color:0x4a5060,roughness:.4});for(let i=0;i<7;i++){const a=i*Math.PI*2/7,h=new T.Group();h.rotation.x=a;const b=new T.Mesh(new T.BoxGeometry(.004,.022,.012),bm);b.position.y=.022;b.rotation.y=.5;h.add(b);blades.add(h)}
+ lcdTex=new T.CanvasTexture(lcd);lcdTex.colorSpace=T.SRGBColorSpace;const sc=new T.Mesh(new T.PlaneGeometry(.07,.025),new T.MeshBasicMaterial({map:lcdTex,toneMapped:false}));sc.position.set(0,.13,.2492);s.add(sc);M.screen=sc;
+ window.ready=true});
+window.frame=t=>{
+ let i=0;while(i<keys.length-2&&t>keys[i+1][0])i++;const [a,b]=[keys[i],keys[i+1]],u=sm((t-a[0])/(b[0]-a[0]));
+ c.position.fromArray(a[1]).lerp(new T.Vector3().fromArray(b[1]),u);const tg=new T.Vector3().fromArray(a[2]).lerp(new T.Vector3().fromArray(b[2]),u);tg.y-=.045;c.lookAt(tg);c.updateMatrixWorld();
+ const open=ramp(t,3.9,6),lift=open*.55;
+ ['lid','window'].forEach(n=>{M[n].position.y=lift;M[n].position.z=-open*.25;M[n].visible=open<.98});
+ ['control_case','lcd','buttons','screen'].forEach(n=>{const o=M[n];o.userData.y??=o.position.y;o.userData.z??=o.position.z;const k=ramp(t,4.3,6);o.position.z=o.userData.z+k*.45;o.position.y=o.userData.y-k*.3;o.visible=k<.98});
+ front.constant=.25-ramp(t,4.6,6.6)*.085;
+ side.constant=.4-.081*(ramp(t,6.9,7.6)-ramp(t,12.9,13.6));
+ const tilt=44*ramp(t,7.6,9.1)-88*ramp(t,9.6,11.5)+44*ramp(t,12,12.8),L=link(tilt);
+ pivot.rotation.x=tilt*Math.PI/180;
+ place(rod,G(ex+18,L.ay,L.az),G(ex+18,L.py,L.pz));place(crank,G(ex+26,cy,cz),G(ex+26,L.py,L.pz));
+ blades.rotation.x=t*17;drawLcd(t);
+ const air=ramp(t,12.9,14.2)*(1-.6*ramp(t,17.2,18.5));
+ fog.uniforms.field.value=1.15*air;fog.uniforms.haze.value=ramp(t,4.5,6.5)*(.35+.65*air);fog.uniforms.time.value=t;
+ fog.uniforms.eye.value.copy(c.position);fog.uniforms.invPV.value.multiplyMatrices(c.matrixWorld,c.projectionMatrixInverse);
+ r.setRenderTarget(rt);r.render(s,c);q.material=fog;r.setRenderTarget(frt);r.render(qs,qc);q.material=comp;r.setRenderTarget(null);r.render(qs,qc);
+ const k=caps.find(k=>t>=k[0]&&t<k[1]),cap=document.getElementById('cap');
+ cap.style.opacity=k?Math.min(1,(t-k[0])/.4,(k[1]-t)/.3):0;if(k){document.getElementById('h').textContent=k[2];document.getElementById('p').textContent=k[3]}
+ document.getElementById('fade').style.opacity=Math.max(1-t/.6,(t-20.3)/.65,0);
+};
+</script>

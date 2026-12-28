@@ -1,0 +1,55 @@
+units("mm")
+# change tilt (-44..44) to pose the tray; 0 = level
+tilt = 0
+zp = 170     # pivot height above inside floor
+cr = 35      # crank radius
+arm = 50     # rod pin distance below pivot
+rl = 91      # push rod length
+cy = 90      # crank centre, sideways from pivot
+cz = zp - arm
+ay = arm * sin(tilt * pi / 180)
+az = zp - arm * cos(tilt * pi / 180)
+_dy = ay - cy
+_dz = az - cz
+_d = sqrt(_dy*_dy + _dz*_dz)
+_a = (cr*cr - rl*rl + _d*_d) / (2*_d)
+_h = sqrt(cr*cr - _a*_a)
+py = cy + (_a*_dy + _h*_dz) / _d
+pz = cz + (_a*_dz - _h*_dy) / _d
+
+_vents = [(x, y, 290) for x in [-200, -100, 100, 200] for y in [-195, 195]]
+body = box(700, 420, 370, z0=-30) | cut(box(640, 360, 380, z0=0)) | cut(cyl(5, 40, axis=y), at=_vents) | mat("foam", color=(0.9,0.9,0.87), metallic=0, roughness=0.95)
+_lcdcut = 0
+lid = box(700, 420, 30, z0=340) | cut(box(400, 240, 60, z0=330)) | mat("foam_lid", color=(0.9,0.9,0.87), metallic=0, roughness=0.95)
+window = box(420, 260, 3, z0=370) | mat("acrylic", color=(0.85,0.93,0.97), metallic=0, roughness=0.05, alpha=0.25, transmission=0.9, double_sided=true)
+
+_holes = [(-225 + 50*i, -125 + 50*j, -20) for i in range(10) for j in range(6)]
+tray = box(504, 306, 4, at=(0,0,-20)) | cut(cyl(19, 10), at=_holes) | add(box(4, 306, 30, at=(-252,0,-10))) | add(box(4, 306, 30, at=(252,0,-10))) | rot(tilt, 0, 0) | move(0, 0, zp) | mat("tray", color=(0.06,0.27,0.58), metallic=0, roughness=0.35)
+_egg = sphere(22, segs=16, rings=10) | scale(1, 1, 1.3) | mat("egg", color=(0.66,0.42,0.24), metallic=0, roughness=0.55)
+eggs = inst(_egg, at=[(-225 + 50*i, (-125 + 50*j)*cos(tilt*pi/180) - 6*sin(tilt*pi/180), zp + (-125 + 50*j)*sin(tilt*pi/180) + 6*cos(tilt*pi/180)) for i in range(10) for j in range(6)], rot=(tilt,0,0))
+shaft = cyl(4, 640, axis=x, at=(0,0,zp)) | mat("steel", color=(0.62,0.62,0.64), metallic=1, roughness=0.3)
+
+tray_arm = box(5, 16, arm + 8, at=(256.5, 0, -arm/2)) | rot(tilt,0,0) | move(0,0,zp) | mat("arm", color=(0.78,0.78,0.8), metallic=1, roughness=0.45)
+link_rod = tube([(268, ay, az), (268, py, pz)], r=4) | mat("rod", color=(0.91,0.78,0.42), metallic=1, roughness=0.3)
+crank = tube([(276, cy, cz), (276, py, pz)], r=6) | mat("crank", color=(0.78,0.78,0.8), metallic=1, roughness=0.45)
+motor = cyl(20, 38, axis=x, at=(299, cy, cz)) | mat("motor", color=(0.55,0.56,0.58), metallic=1, roughness=0.4)
+limit_switches = box(20, 12, 10, at=(305, cy - 50, cz)) | add(box(20, 12, 10, at=(305, cy + 50, cz))) | mat("switch", color=(0.02,0.02,0.02), metallic=0, roughness=0.4)
+
+water_tray = box(420, 260, 25, z0=0) | cut(box(412, 252, 30, z0=4)) | mat("water_tray", color=(0.2,0.45,0.75), metallic=0, roughness=0.15, alpha=0.7, transmission=0.4)
+mesh = box(520, 350, 2, z0=36) | cut(box(30, 30, 10), at=[(-227.5 + 35*i, -157.5 + 35*j, 37) for i in range(14) for j in range(10)]) | mat("wire_mesh", color=(0.55,0.56,0.57), metallic=1, roughness=0.45)
+fan = box(25, 80, 80, at=(-307.5, 0, 255)) | cut(cyl(34, 40, axis=x, at=(-307.5, 0, 255))) | add(cyl(13, 22, axis=x, at=(-307.5, 0, 255))) | add(box(6, 72, 8, at=(-307.5, 0, 255))) | mat("fan", color=(0.02,0.02,0.025), metallic=0, roughness=0.5)
+heater = box(18, 60, 40, at=(-272, 0, 255)) | mat("ptc_heater", color=(0.72,0.72,0.74), metallic=1, roughness=0.4)
+sensor = box(24, 8, 18, at=(0, -176, zp + 20)) | mat("sht31", color=(0.01,0.18,0.06), metallic=0, roughness=0.45)
+
+control_case = box(170, 36, 100, at=(0, -228, 110)) | mat("case", color=(0.04,0.045,0.055), metallic=0, roughness=0.55)
+lcd = box(72, 3, 26, at=(0, -247, 130)) | mat("lcd", color=(0.05,0.35,0.08), metallic=0, roughness=0.1, emissive=(0.08,0.35,0.1))
+buttons = cyl(7, 8, axis=y, at=(-35, -250, 85)) | add(cyl(7, 8, axis=y, at=(0, -250, 85))) | add(cyl(7, 8, axis=y, at=(35, -250, 85))) | mat("buttons", color=(0.6,0.03,0.02), metallic=0, roughness=0.3)
+
+egg_envelope = box(498, 298, 58, at=(0,0,6)) | rot(tilt,0,0) | move(0,0,zp)
+assert clearance(egg_envelope, mesh) > 3, "eggs hit floor mesh"
+assert clearance(egg_envelope, lid) > 3, "eggs hit lid"
+assert clearance(egg_envelope, body) > 3, "eggs hit wall"
+assert clearance(egg_envelope, heater) > 3, "eggs hit heater"
+assert clearance(egg_envelope, sensor) > 3, "eggs hit sensor"
+assert clearance(tray, mesh) > 3, "tray hits floor mesh"
+del("egg_envelope")
