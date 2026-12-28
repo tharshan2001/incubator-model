@@ -44,7 +44,7 @@ STYLE = {"foam": ("foam", .08, .07, 2.5), "foam_lid": ("foam", .08, .07, 2.5),
          "egg": ("shell", .06, .10, 1.2),
          "tray": ("plastic", .05, .04, .8), "case": ("plastic", .04, .15, 1.0), "fan": ("plastic", .04, .15, 1.0),
          "buttons": ("plastic", .02, .05, .5), "water_tray": ("plastic", .08, .03, .3),
-         **{m: ("brush", .08, .12, .6) for m in ["steel", "arm", "rod", "crank", "motor", "wire_mesh", "ptc_heater", "w1209_probe"]}}
+         **{m: ("brush", .08, .12, .6) for m in ["steel", "steel_shaft", "shield", "arm", "rod", "crank", "motor", "wire_mesh", "ptc_heater", "w1209_probe"]}}
 
 d = open("incubator.glb", "rb").read()
 jl = struct.unpack("<I", d[12:16])[0]

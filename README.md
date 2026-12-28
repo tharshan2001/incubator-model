@@ -1,18 +1,18 @@
 # Low-cost 60-egg automatic incubator
 
-ESP32-controlled, 12 V, tilting tray. Plan stage: nothing has been physically built or tested, and there is no ESP32 code yet.
+ESP32-controlled, 12 V, tilting tray, automatic heat, humidity and turning. Eggs are moved to the hatching floor by hand on day 18. Plan stage: nothing has been physically built or tested, and there is no ESP32 code yet.
 
 | Path | What |
 |---|---|
-| docs/plan.md | Plan, parts, costs, wiring (snapshot of the Claude doc) |
+| docs/plan.md | Plan, parts, costs, wiring (newer than the Claude doc it came from) |
 | docs/shops.md | Where to buy |
 | incubator.sculta | 3D model source (Sculta, sculta-3d@0.5.1) |
 | incubator.glb, .step | Exports |
 | add_textures.py | incubator.glb -> incubator_textured.glb (needs numpy, Pillow) |
 | incubator_viewer.html | 3D viewer (needs internet). Warm air is illustrative only |
-| incubator_video.mp4 | 21 s video |
+| incubator_video.mp4 | 21 s video. Shows the older layout (v4), before the fan, heater and motor moved |
 | video/ | Video source |
-| drawings/, previews/ | Made before bevels were added |
+| drawings/, previews/ | Dimension drawings and pictures of the current model |
 | incubator_v*.sculta, *_v3.glb | Older versions |
 
 ## Rebuild the model
@@ -24,6 +24,7 @@ Needs ffmpeg and Python Playwright with Chromium.
 
     cd video
     npm install three@0.169.0
+    # film.html still has the v4 layout positions; update them before using the current model
     cp ../incubator_textured.glb m.glb
     python3 audio.py
     python3 render.py
