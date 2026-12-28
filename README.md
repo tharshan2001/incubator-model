@@ -6,11 +6,13 @@ ESP32-controlled, 12 V, tilting tray, automatic heat, humidity and turning. Eggs
 |---|---|
 | docs/plan.md | Plan, parts, costs, wiring (newer than the Claude doc it came from) |
 | docs/shops.md | Where to buy |
+| docs/simulation.md | Simulated 21-day hatches: what works and what needs fixing |
+| sim/ | The simulation. Open sim/index.html in a browser (3D needs internet) |
 | incubator.sculta | 3D model source (Sculta, sculta-3d@0.5.1) |
 | incubator.glb, .step | Exports |
 | add_textures.py | incubator.glb -> incubator_textured.glb (needs numpy, Pillow) |
 | incubator_viewer.html | 3D viewer (needs internet). Warm air is illustrative only |
-| incubator_video.mp4 | 21 s video. Shows the older layout (v4), before the fan, heater and motor moved |
+| incubator_video.mp4 | 21 s video. Shows the older layout (v4), with one fan |
 | video/ | Video source |
 | drawings/, previews/ | Dimension drawings and pictures of the current model |
 | incubator_v*.sculta, *_v3.glb | Older versions |

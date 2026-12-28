@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Incubator simulation</title><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light;--page:#f9f9f9;--card:#fff;--ink:#191919;--ink2:#666;--grid:#e7e7e7;--axis:#c2c2c2;--line:rgba(11,11,11,.12);--s1:#257de0;--s2:#f47230;--s3:#00b894;--band:rgba(0,138,23,.10);--good:#0aac23;--bad:#dc3c3d;--warn:#fbb315}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--page:#0b0b0b;--card:#191919;--ink:#efefef;--ink2:#9c9c9c;--grid:#303030;--axis:#474747;--line:rgba(255,255,255,.12);--s1:#338ced;--s2:#e76624;--s3:#00a888;--band:rgba(10,172,35,.16)}}
+*{box-sizing:border-box}body{margin:0;background:var(--page);color:var(--ink);font:15px/1.45 system-ui,sans-serif}
+main{max-width:1180px;margin:auto;padding:20px 16px 48px}h1{font-size:24px;margin:0 0 4px}h2{font-size:17px;margin:28px 0 8px}p{margin:0 0 10px;max-width:75ch}.sub{color:var(--ink2)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:14px 0}label{display:grid;gap:3px;font-size:13px;color:var(--ink2)}
+select,button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--axis);border-radius:8px;padding:8px 12px;min-height:40px}button{cursor:pointer}button:hover{border-color:var(--ink2)}button.on{background:var(--ink);color:var(--page)}:focus-visible{outline:2px solid var(--s1);outline-offset:2px}
+.top{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:14px}#stage{position:relative;height:500px;border-radius:12px;overflow:hidden;background:#9db4c4}#stage canvas{display:block;width:100%;height:100%;touch-action:pan-y}#stage p{position:absolute;left:12px;bottom:8px;margin:0;color:#fff;font-size:13px;text-shadow:0 1px 3px #000}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}.read{display:grid;grid-template-columns:1fr 1fr;gap:12px 14px;align-content:start}.read div span{display:block;font-size:13px;color:var(--ink2)}.read div b{font-size:20px;font-weight:600;font-variant-numeric:tabular-nums}
+#al{grid-column:1/-1;border-top:1px solid var(--line);padding-top:10px;font-size:14px;min-height:92px}#al div{margin-bottom:4px}#al div span{display:inline}
+.chart{margin-top:14px;position:relative}.chart h3{font-size:15px;margin:0}.leg{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--ink2);margin:4px 0}.leg i{display:inline-block;width:18px;height:0;border-top:2px solid;vertical-align:middle;margin-right:6px}.leg i.b{height:12px;border:0;background:var(--band)}
+svg{display:block;width:100%;height:230px}svg text{fill:var(--ink2);font-size:12px}.tip{position:absolute;pointer-events:none;background:var(--card);border:1px solid var(--axis);border-radius:8px;padding:7px 10px;font-size:13px;display:none;white-space:nowrap;box-shadow:0 3px 12px #0003}.tip i{display:inline-block;width:12px;border-top:2px solid;vertical-align:middle;margin-right:6px}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}th,td{text-align:right;padding:7px 10px;border-bottom:1px solid var(--line)}th:first-child,td:first-child,#cmp th:nth-child(2),#cmp td:nth-child(2){text-align:left;white-space:nowrap}th{color:var(--ink2);font-weight:500}li{margin-bottom:4px;max-width:75ch}summary{cursor:pointer;padding:6px 0}
+@media(max-width:860px){.top{grid-template-columns:1fr}#stage{height:380px}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"}}</script>
+<script src="weather.js"></script><script src="model.js"></script><script src="results.js"></script>
+</head><body><main>
+<h1>60-egg incubator simulation</h1>
+<p class="sub">Runs a 21-day hatch using the plan's sizes, parts and control rules, in recorded Sri Lankan weather. A computer estimate, not a test of a real machine, and it does not predict hatch rate.</p>
+<div class="row">
+<label>Design<select id="design"><option value="PLAN">Current plan</option><option value="OLD">Old plan, one fan</option><option value="IMPROVED">Full upgrade</option></select></label>
+<label>Place and weather<select id="town"></select></label>
+<label>Speed<select id="speed"><option value="600">10 minutes per second</option><option value="7200" selected>2 hours per second</option><option value="43200">12 hours per second</option></select></label>
+<button id="play">Pause</button><button id="end">Finish day 21</button><button id="reset">Start again</button></div>
+<div class="top"><div id="stage"><p id="msg">Loading 3D view…</p></div>
+<div class="card read" id="read"><div><span>Day</span><b id="r-day"></b></div><div><span>Room</span><b id="r-room"></b></div><div><span>Air, fan end</span><b id="r-hot"></b></div><div><span>Air, motor end</span><b id="r-cold"></b></div><div><span>Warmest egg</span><b id="r-egg"></b></div><div><span>Humidity</span><b id="r-rh"></b></div><div><span>Heater</span><b id="r-heat"></b></div><div><span>Water bottle</span><b id="r-water"></b></div><div><span>Egg turns</span><b id="r-turns"></b></div><div><span>Electricity</span><b id="r-kwh"></b></div><div id="al" aria-live="polite"></div></div></div>
+<div class="row" id="events"><button data-e="cut1">Cut power for 1 hour</button><button data-e="cut3">Cut power for 3 hours</button><button data-e="fan">Stop the fan</button><button data-e="mosfet">Jam heater on</button><button data-e="motor">Jam the motor</button><button data-e="bottleEmpty">Empty the bottle</button></div>
+<div class="card chart" id="c1"><h3>Temperature, °C</h3><div class="leg">Short drops on days 7 and 18 are the lid being opened. The scale follows the eggs, so those drops may be cut off.</div><div class="leg"><span><i style="border-color:var(--s2)"></i>Air, fan end</span><span><i style="border-color:var(--s1)"></i>Air, motor end</span><span><i style="border-color:var(--s3)"></i>Warmest egg</span><span><i class="b"></i>Target for air, 37.2–37.8</span></div><svg role="img" aria-label="Temperature over the hatch"></svg><div class="tip"></div></div>
+<div class="card chart" id="c2"><h3>Humidity in the box, %</h3><div class="leg"><span><i class="b"></i>Target, 50–55 then 65–75 from day 18</span></div><svg role="img" aria-label="Humidity over the hatch"></svg><div class="tip"></div></div>
+<details class="card" style="margin-top:14px"><summary>Daily figures for this run</summary><div class="scroll"><table id="daily"></table></div></details>
+<h2>Full 21-day results by place</h2><div class="card scroll"><table id="cmp"></table></div>
+<h2>What this simulation assumes</h2>
+<ul class="sub"><li>Weather is hourly history for each town (Open-Meteo, CC BY 4.0). The room is set 1.5 °C warmer than outside.</li><li>Box size, foam, vents, heater power and rules come from the plan. Airflow, mist output, joint leakage and egg heat are estimates, because the parts have not been measured. Airflow matters most.</li><li>Air is split into five zones along the box. Real air also varies from top to bottom, and hot spots after a fan failure are only rough.</li><li>Current plan: two 90 mm fans, smooth heater control with a slightly lower target near hatching, and the second sensor at the fan outlet. The old plan had one 80 mm fan and an on/off heater.</li><li>Full upgrade: the current plan plus 50 mm foam, a double window and a small fresh-air fan.</li></ul>
+</main>
+<script>
+const $=id=>document.getElementById(id),{Sim,DAY}=IncubatorSim,W=IncubatorWeather;
+for(const k in W){const o=document.createElement('option');o.value=k;o.textContent=W[k].name;$('town').append(o)}$('town').value='kandy_dec';
+let sim,log,playing=true,carry=0,everyFaults;
+function reset(){sim=new Sim({...IncubatorSim[$('design').value],weather:W[$('town').value],faults:{},cuts:[]});log=[];carry=0;document.querySelectorAll('#events button').forEach(b=>b.classList.remove('on'));window.sim=sim;draw(true)}
+function rec(){const A=sim.Ta;log.push({d:sim.t/DAY,hot:A[0],cold:A[4],egg:Math.max(...sim.Te),rh:sim.RH,room:sim.roomT,power:sim.power,heat:sim.heat})}
+function advance(sec){carry+=sec;while(carry>=2&&sim.t<21*DAY){sim.step(2);carry-=2;if(sim.t%600<2)rec()}if(sim.t>=21*DAY)setPlay(false)}
+const alarmsNow=()=>{const n=performance.now(),h=sim._held||(sim._held={});for(const[k,a]of Object.entries(sim.alarms))if(a.active)h[k]=n;return Object.keys(h).filter(k=>n-h[k]<1500)};   // hold alarms on screen so they do not flicker
+function setPlay(p){playing=p;$('play').textContent=p?'Pause':'Play'}
+$('play').onclick=()=>{if(sim.t>=21*DAY)reset();setPlay(!playing)};$('reset').onclick=()=>{reset();setPlay(true)};$('end').onclick=()=>{carry=0;advance(21*DAY-sim.t+4);draw(true)};$('design').onchange=$('town').onchange=()=>{reset();setPlay(true)};
+$('events').onclick=e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.e,d=sim.t/DAY;if(k==='cut1'||k==='cut3')sim.c.cuts.push([d,+k[3]]);else if(k in sim.c.faults){delete sim.c.faults[k];b.classList.remove('on');if(k==='bottleEmpty'){sim.water=sim.c.bottle;sim.mistFault=false}if(k==='motor')sim.turnFault=false}else{sim.c.faults[k]=d;b.classList.add('on')}};
+const NS='http://www.w3.org/2000/svg',el=(n,a,t)=>{const e=document.createElementNS(NS,n);for(const k in a)e.setAttribute(k,a[k]);if(t!=null)e.textContent=t;return e};
+function chart(id,series,range,step,bands,fmt){const box=$(id),svg=box.querySelector('svg'),tip=box.querySelector('.tip');let geo;
+ function render(){const w=svg.clientWidth||900,h=230,L=38,R=10,T=8,B=24;let[a,b]=range;for(const p of log)for(const s of series){if(p[s.k]<a&&p.d>1&&(s.k==='egg'||s.k==='rh'))a=Math.floor(p[s.k]/step)*step;if(p[s.k]>b)b=Math.ceil(p[s.k]/step)*step}
+  const x=d=>L+d/21*(w-L-R),y=v=>T+(b-Math.min(b,Math.max(a,v)))/(b-a)*(h-T-B);geo={x,y,w,L,R,T,h,B};svg.setAttribute('viewBox',`0 0 ${w} ${h}`);svg.replaceChildren();
+  for(const q of bands)svg.append(el('rect',{x:x(q[0]),width:x(q[1])-x(q[0]),y:y(q[3]),height:y(q[2])-y(q[3]),fill:'var(--band)'}));
+  const st=step*Math.max(1,Math.ceil((b-a)/step/6));for(let v=a;v<=b+1e-9;v+=st){svg.append(el('line',{x1:L,x2:w-R,y1:y(v),y2:y(v),stroke:'var(--grid)'}),el('text',{x:L-6,y:y(v)+4,'text-anchor':'end'},v))}
+  for(let d=0;d<=21;d+=w<560?7:3)svg.append(el('text',{x:x(d),y:h-6,'text-anchor':d===21?'end':'middle'},d?'Day '+d:'0'));
+  for(const s of series){const n=Math.max(1,Math.floor(log.length/1100)),pts=[];for(let i=0;i<log.length;i+=n)pts.push(x(log[i].d).toFixed(1)+','+y(log[i][s.k]).toFixed(1));if(pts.length>1)svg.append(el('polyline',{points:pts.join(' '),fill:'none',stroke:s.c,'stroke-width':n>1?1.5:2,'stroke-linejoin':'round'}))}}
+ svg.onpointermove=e=>{if(!log.length||!geo)return;const r=svg.getBoundingClientRect(),d=(e.clientX-r.left-geo.L)/(geo.w-geo.L-geo.R)*21,i=Math.max(0,Math.min(log.length-1,Math.round(d*144)-1)),p=log[i];svg.querySelector('.x')?.remove();svg.append(el('line',{class:'x',x1:geo.x(p.d),x2:geo.x(p.d),y1:geo.T,y2:geo.h-geo.B,stroke:'var(--ink2)'}));
+  tip.replaceChildren();const t=document.createElement('div');t.textContent='Day '+p.d.toFixed(1)+(p.power?'':' (no power)');tip.append(t);for(const s of series){const v=document.createElement('div'),k=document.createElement('i'),n=document.createElement('strong');k.style.borderColor=s.c;n.textContent=fmt(p[s.k]);v.append(k,n,' '+s.n);tip.append(v)}
+  tip.style.display='block';const px=geo.x(p.d);tip.style.left=(px>geo.w/2?px-tip.offsetWidth-2:px+26)+'px';tip.style.top='70px'};svg.onpointerleave=()=>{tip.style.display='none';svg.querySelector('.x')?.remove()};return render}
+const ch=[chart('c1',[{k:'egg',n:'warmest egg',c:'var(--s3)'},{k:'hot',n:'air, fan end',c:'var(--s2)'},{k:'cold',n:'air, motor end',c:'var(--s1)'}],[35,41],1,[[0,21,37.2,37.8]],v=>v.toFixed(1)+' °C'),chart('c2',[{k:'rh',n:'humidity',c:'var(--s1)'}],[30,80],10,[[0,18,50,55],[18,21,65,75]],v=>v.toFixed(0)+' %')];
+const row=(cells,tag)=>{const tr=document.createElement('tr');for(const c of cells){const t=document.createElement(tag||'td');t.textContent=c;tr.append(t)}return tr};
+let lastDraw=0;function draw(force){const now=performance.now();if(!force&&now-lastDraw<200)return;lastDraw=now;const s=sim,A=s.Ta,f=v=>v.toFixed(1)+' °C';
+ $('r-day').textContent=(s.t/DAY).toFixed(1);$('r-room').textContent=f(s.roomT);$('r-hot').textContent=f(A[0]);$('r-cold').textContent=f(A[4]);$('r-egg').textContent=f(Math.max(...s.Te));$('r-rh').textContent=(s.RH??60).toFixed(0)+' %';$('r-heat').textContent=s.power?Math.round(s.heat*100)+' %':'No power';$('r-water').textContent=(s.water/1000).toFixed(1)+' L';$('r-turns').textContent=s.stat.turns;$('r-kwh').textContent=(s.stat.mainsJ/3.6e6).toFixed(1)+' kWh';
+ const al=$('al');al.replaceChildren();const add=(m,c)=>{const d=document.createElement('div'),b=document.createElement('span');b.textContent=(c==='bad'?'▲ ':'● ');b.style.color=`var(--${c})`;d.append(b,m);al.append(d)};
+ if(!s.power)add('Power is off','bad');for(const k of alarmsNow())if(s.power)add(k,'bad');if(!s.w1209)add('W1209 safety has cut the heater','bad');if(s.lidOpen)add('Lid open','good');if(s.day>=18)add('Eggs on the hatching floor, turning stopped','good');if(!al.children.length)add('Running normally','good');
+ ch.forEach(r=>r());const tb=$('daily');if(tb.closest('details').open||force){tb.replaceChildren(row(['Day','Fan end °C','Motor end °C','Warmest egg °C','Humidity %','Room °C'],'th'));for(let d=0;d<21;d++){const q=log.slice(d*144,d*144+144);if(q.length)tb.append(row([d+1,...['hot','cold','egg','rh','room'].map(k=>(q.reduce((a,p)=>a+p[k],0)/q.length).toFixed(1))]))}}}
+$('daily').closest('details').ontoggle=()=>draw(true);
+{const t=$('cmp');t.append(row(['Place','Design','Air within 37.2–37.8 °C','Average, fan end / motor end','Hottest egg','Hours an egg was above 39 °C','Humidity on target, days 1–18 / 18–21','Electricity'],'th'));for(const n of['Colombo','Jaffna','Kandy','Nuwara Eliya'])for(const d of['old','plan','improved']){const r=IncubatorResults.find(r=>r.group==='town'&&r.town===n&&r.design===d);t.append(row([n,{old:'Old plan',plan:'Current plan',improved:'Full upgrade'}[d],Math.round(r.inBandPct)+'% of the time',r.zones[0].toFixed(1)+' / '+r.zones[4].toFixed(1)+' °C',r.maxEgg.toFixed(1)+' °C',Math.round(r.hoursAbove39),Math.round(r.rhOkPct[0])+'% / '+Math.round(r.rhOkPct[1])+'%',r.kWh.toFixed(0)+' kWh']))}}
+reset();let last=performance.now();window.view=null;(function loop(n){const dt=Math.min(.1,(n-last)/1000);last=n;if(playing)advance(dt*+$('speed').value);draw();if(window.view)window.view(n/1000,dt);requestAnimationFrame(loop)})(last);
+setTimeout(()=>{if(!window.view)$('msg').textContent='The 3D view needs internet. The simulation and charts still work.'},9000);
+</script>
+<script type="module">
+import * as T from 'three';import{OrbitControls}from'three/addons/controls/OrbitControls.js';import{RoomEnvironment}from'three/addons/environments/RoomEnvironment.js';
+const st=$('stage'),r=new T.WebGLRenderer({antialias:true});r.setPixelRatio(Math.min(devicePixelRatio,2));r.toneMapping=T.ACESFilmicToneMapping;r.shadowMap.enabled=true;st.prepend(r.domElement);
+const s=new T.Scene(),c=new T.PerspectiveCamera(36,1,.02,20);s.environment=new T.PMREMGenerator(r).fromScene(new RoomEnvironment()).texture;s.background=new T.Color(0xb9c7cf);
+const o=new OrbitControls(c,r.domElement);o.enableZoom=false;o.maxPolarAngle=1.5;o.target.set(.03,.15,0);
+const mm=.001,L=640,H=340.5,B=360,w=30,zp=170.25,sx=25,G=(x,y,z)=>new T.Vector3(x*mm,z*mm,-y*mm);     // plan millimetres, z up
+const M=(col,x={})=>new T.MeshStandardMaterial({color:col,roughness:.6,...x}),sh=m=>{m.castShadow=m.receiveShadow=true;return m};
+const box=(a,b,h,x,y,z,m,p=s)=>{const q=sh(new T.Mesh(new T.BoxGeometry(a*mm,h*mm,b*mm),m));q.position.copy(G(x,y,z));p.add(q);return q};
+const cylx=(rad,len,x,y,z,m,p=s)=>{const q=sh(new T.Mesh(new T.CylinderGeometry(rad*mm,rad*mm,len*mm,24),m));q.rotation.z=Math.PI/2;q.position.copy(G(x,y,z));p.add(q);return q};
+const foam=M(0xf1f0ea,{roughness:.95}),steel=M(0xb9bcc0,{metalness:.9,roughness:.35}),black=M(0x17191d),blue=M(0x1d4fa8,{roughness:.4});
+// room, table, window
+const wall=M(0xc9d0cb),floorM=M(0x8a6a4a);const back=new T.Mesh(new T.PlaneGeometry(6,3),wall);back.position.set(0,.8,-1.1);back.receiveShadow=true;s.add(back);
+const sky=new T.Mesh(new T.PlaneGeometry(.9,.62),new T.MeshBasicMaterial({color:0x9fd0f5}));sky.position.set(-.6,.5,-1.09);s.add(sky);for(const a of[[.94,.03,0,.32],[.94,.03,0,-.32],[.03,.66,-.46,0],[.03,.66,.46,0],[.02,.62,0,0]]){const f=new T.Mesh(new T.BoxGeometry(a[0],a[1],.03),M(0xffffff));f.position.set(-.6+a[2],.5+a[3],-1.08);s.add(f)}
+box(1700,900,30,0,0,-46,floorM);
+// box with the front wall and lid cut away
+box(L+2*w,B+2*w,w,0,0,-w/2,foam);box(L+2*w,w,H,0,B/2+w/2,H/2,foam);box(w,B,H,-L/2-w/2,0,H/2,foam);box(w,B,H,L/2+w/2,0,H/2,foam);const sill=box(L+2*w,w,55,0,-B/2-w/2,27,foam);
+for(const x of[-200,-67,67,200])for(const z of[60,H-50]){const h=new T.Mesh(new T.CircleGeometry(.005,16),new T.MeshBasicMaterial({color:0x333333}));h.position.copy(G(x,B/2-.5,z));s.add(h)}
+const lid=new T.Group();s.add(lid);const glass=new T.MeshPhysicalMaterial({color:0xddeef5,transparent:true,opacity:.18,roughness:.05});box(L+2*w,B+2*w,6,0,0,H+4,glass,lid).castShadow=false;
+box(460,300,22,0,0,11,M(0x3f7fc4,{transparent:true,opacity:.55}));
+{const p=[];for(let x=-316;x<=316;x+=11.5)p.push(G(x,-177,38),G(x,177,38));for(let y=-172;y<=172;y+=11.5)p.push(G(-317,y,38),G(317,y,38));s.add(new T.LineSegments(new T.BufferGeometry().setFromPoints(p),new T.LineBasicMaterial({color:0x5c6166})))}
+// tray, eggs
+const tray=new T.Group();tray.position.copy(G(sx,0,zp));s.add(tray);box(504,306,4,0,0,-20,blue,tray);box(4,306,30,-252,0,-10,blue,tray);box(4,306,30,252,0,-10,blue,tray);
+const cup=new T.InstancedMesh(new T.CylinderGeometry(.0243,.0243,.018,28,1,true),M(0x1d4fa8,{side:T.DoubleSide,roughness:.4}),60);tray.add(cup);
+const eg=new T.SphereGeometry(.022,24,18);{const p=eg.attributes.position;for(let i=0;i<p.count;i++){const y=p.getY(i)/.022;p.setXYZ(i,p.getX(i)*(1-.1*-y),y*.0286,p.getZ(i)*(1-.1*-y))}eg.computeVertexNormals()}
+const eggs=new T.InstancedMesh(eg,M(0xffffff,{roughness:.55}),60);eggs.castShadow=true;s.add(eggs);const q=new T.Object3D();for(let i=0;i<60;i++){q.position.copy(G(-225+50*(i%10),-125+50*(i/10|0),-9));q.updateMatrix();cup.setMatrixAt(i,q.matrix)}
+cylx(4,L,0,0,zp,steel);const arm=box(5,16,58,256.5,0,-25,steel,tray);
+const bar=(rad,m)=>{const b=sh(new T.Mesh(new T.CylinderGeometry(rad*mm,rad*mm,1,14),m));s.add(b);return b},rod=bar(4,M(0xd8b65a,{metalness:.7})),crank=bar(6,steel);const put=(m,a,b)=>{const d=b.clone().sub(a);m.position.copy(a).addScaledVector(d,.5);m.scale.y=d.length();m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.normalize())};
+const cy=90,cz=zp-50;cylx(3,60,330,cy,cz,steel);cylx(12.5,55,L/2+w+28,cy,cz,M(0x7b7f86,{metalness:.7}));for(const y of[40,140])box(14,12,10,sx+284,y,cz,black);
+// heater, shield, fans
+const fz=H-85;box(1,110,100,-L/2+5,0,fz,steel);const hm=M(0x9a9aa0,{metalness:.6,emissive:0xff3b00,emissiveIntensity:0});box(6,60,40,-289,0,fz,hm);for(let i=0;i<7;i++)box(12,60,2,-280,0,fz-18+6*i,hm);const glow=new T.PointLight(0xff6a2a,0,.6);glow.position.copy(G(-275,0,fz));s.add(glow);
+const mkFan=y=>{const g=new T.Group();g.position.copy(G(-251.5,y,fz));s.add(g);const S=.04,p=new T.Shape([new T.Vector2(-S,-S),new T.Vector2(S,-S),new T.Vector2(S,S),new T.Vector2(-S,S)]),h=new T.Path();h.absarc(0,0,.036,0,7);p.holes.push(h);const f=new T.Mesh(new T.ExtrudeGeometry(p,{depth:.024,bevelEnabled:false}),black);f.rotation.y=Math.PI/2;f.position.x=-.012;g.add(f);const b=new T.Group();g.add(b);const hub=new T.Mesh(new T.CylinderGeometry(.013,.013,.02,20),black);hub.rotation.z=Math.PI/2;b.add(hub);for(let i=0;i<7;i++){const a=new T.Group();a.rotation.x=i*Math.PI*2/7;const m=new T.Mesh(new T.BoxGeometry(.003,.024,.013),M(0x555b66));m.position.y=.023;m.rotation.y=.5;a.add(m);b.add(a)}g.blades=b;return g};
+const f0=mkFan(0),fA=mkFan(-47),fB=mkFan(47);for(const f of[fA,fB])f.scale.set(1,1.125,1.125);const probe=sh(new T.Mesh(new T.CylinderGeometry(.003,.003,.024,14),steel));probe.position.copy(G(-234,22,fz+12));s.add(probe);
+// sensors, control case and LCD, bottle, adapter
+box(24,8,18,0,-B/2+4,zp+20,M(0x14532d));cylx(3,20,40,-B/2+5,zp+20,steel);
+box(170,36,100,-150,-(B/2+w+22),50,black);const cv=document.createElement('canvas');cv.width=512;cv.height=160;const lt=new T.CanvasTexture(cv);lt.colorSpace=T.SRGBColorSpace;const lcd=new T.Mesh(new T.PlaneGeometry(.12,.0375),new T.MeshBasicMaterial({map:lt,toneMapped:false}));lcd.position.copy(G(-150,-(B/2+w+40.6),68));s.add(lcd);for(const x of[-35,0,35]){const b=new T.Mesh(new T.CylinderGeometry(.007,.007,.008,18),M(0xc0261c));b.rotation.x=Math.PI/2;b.position.copy(G(-150+x,-(B/2+w+43),27));s.add(b)}
+const lamp=new T.Mesh(new T.SphereGeometry(.005,14,10),new T.MeshBasicMaterial({color:0x0aac23}));lamp.position.copy(G(-80,-(B/2+w+41),68));s.add(lamp);
+const bot=new T.Mesh(new T.CylinderGeometry(.05,.05,.25,28,1,true),new T.MeshPhysicalMaterial({color:0xcfe8f5,transparent:true,opacity:.3,side:T.DoubleSide}));bot.position.copy(G(-450,-150,95));s.add(bot);const wat=new T.Mesh(new T.CylinderGeometry(.047,.047,1,28),M(0x3d8fd6,{transparent:true,opacity:.7}));s.add(wat);cylx(4,95,-400,-150,235,M(0xe8e8e8));
+box(120,55,32,520,-150,-14,black);const wire=(...p)=>s.add(sh(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(p),40,.0035,8),black)));wire(G(460,-150,-16),G(300,-300,-26),G(60,-300,-26),G(-64,-232,20));wire(G(580,-150,-16),G(700,0,-26),G(720,350,-20),G(720,900,250));
+// moving air and mist
+const N=260,ap=new Float32Array(N*3),ac=new Float32Array(N*3),seed=[...Array(N)].map(()=>[Math.random(),Math.random(),Math.random()]),ag=new T.BufferGeometry();ag.setAttribute('position',new T.BufferAttribute(ap,3));ag.setAttribute('color',new T.BufferAttribute(ac,3));const air=new T.Points(ag,new T.PointsMaterial({size:.006,vertexColors:true,transparent:true,opacity:.75,depthWrite:false}));s.add(air);
+const mp=new Float32Array(90*3),mg=new T.BufferGeometry();mg.setAttribute('position',new T.BufferAttribute(mp,3));const mist=new T.Points(mg,new T.PointsMaterial({color:0xffffff,size:.014,transparent:true,opacity:.35,depthWrite:false}));s.add(mist);
+const sun=new T.DirectionalLight(0xffffff,2);sun.position.set(-1.2,1.8,1.4);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-1,right:1,top:1,bottom:-1});s.add(sun);const amb=new T.AmbientLight(0xffffff,.4);s.add(amb);
+// egg colour: blue = cold, natural shell = on target, red = hot
+const cold=new T.Color(0x2f7de0),mid=new T.Color(0xc98f5e),hot=new T.Color(0xd8231c),tmp=new T.Color(),heatCol=(t,k)=>{const x=Math.max(-1,Math.min(1,(t-37.7)/k));return tmp.copy(mid).lerp(x<0?cold:hot,Math.abs(x))};
+let tilt=-44,phase=0,lidY=0;const V=new T.Vector3(),ax=new T.Vector3(1,0,0);
+function size(){const a=st.clientWidth,b=st.clientHeight;r.setSize(a,b,false);c.aspect=a/b;const d=a/b<1.1?1.55:1;c.position.set(.42*d,.62*d,1.12*d);c.updateProjectionMatrix();o.update()}addEventListener('resize',size);size();
+window.view=(t,dt)=>{const m=window.sim,on=m.power,fanOK=on&&!('fan'in m.c.faults),two=m.c.fanFlow>45,hatch=m.day>=18;
+ tilt+=(m.tilt-tilt)*Math.min(1,dt*3);const a=tilt*Math.PI/180;tray.rotation.x=a;tray.visible=rod.visible=!hatch;
+ const ay=50*Math.sin(a),az=zp-50*Math.cos(a),dy=ay-cy,dz=az-cz,d=Math.hypot(dy,dz),k=(1225-8281+d*d)/(2*d),h=Math.sqrt(Math.max(0,1225-k*k)),py=cy+(k*dy+h*dz)/d,pz=cz+(k*dz-h*dy)/d;put(rod,G(sx+268,ay,az),G(sx+268,py,pz));put(crank,G(sx+276,cy,cz),G(sx+276,py,pz));
+ for(let i=0;i<60;i++){const x=-225+50*(i%10),y=-125+50*(i/10|0);if(hatch){q.position.copy(G((x)*1.12,y*1.12,61));q.rotation.set(Math.PI/2,0,i*1.7)}else{const v=G(0,y,6).applyAxisAngle(ax,a);q.position.set((x+sx)*mm,v.y+zp*mm,v.z);q.rotation.set(a,0,0)}q.updateMatrix();eggs.setMatrixAt(i,q.matrix);eggs.setColorAt(i,heatCol(m.Te[Math.floor((i%10)/2)],2.2))}eggs.instanceMatrix.needsUpdate=true;eggs.instanceColor.needsUpdate=true;
+ f0.visible=!two;probe.visible=two;fA.visible=fB.visible=two;if(fanOK)phase+=dt*16;for(const f of[f0,fA,fB])f.blades.rotation.x=phase;
+ hm.emissiveIntensity+=((m.heat>0?.35+m.heat*.9:0)-hm.emissiveIntensity)*.15;glow.intensity=hm.emissiveIntensity*.12;
+ const sp=fanOK?(two?.55:.3):.02;for(let i=0;i<N;i++){const S=seed[i];S[0]+=dt*sp*(.6+S[2]*.8);if(S[0]>1){S[0]-=1;S[1]=Math.random();S[2]=Math.random()}const x=-235+S[0]*540,sw=Math.min(1,S[0]*2.2),y=(S[1]-.5)*(70+260*sw),z=fz+(S[2]-.5)*(60+120*sw)-70*sw*S[0];V.copy(G(x,y,Math.min(H-10,z)));V.toArray(ap,i*3);heatCol(m.Ta[Math.min(4,S[0]*5|0)],1.2).toArray(ac,i*3)}ag.attributes.position.needsUpdate=ag.attributes.color.needsUpdate=true;
+ mist.visible=m.mist&&m.water>0;if(mist.visible){for(let i=0;i<90;i++){const u=(t*.6+i/90)%1;G(-300+u*260,70+40*Math.sin(i*9)*u,fz-30+45*Math.cos(i*5)*u+20*u).toArray(mp,i*3)}mg.attributes.position.needsUpdate=true}
+ lidY+=((m.lidOpen?.25:0)-lidY)*.1;lid.position.y=lidY;const wl=Math.max(.001,m.water/m.c.bottle*.22);wat.scale.y=wl;wat.position.copy(G(-450,-150,-28));wat.position.y+=wl/2;
+ const hr=(m.t/3600)%24,day=Math.max(0,Math.sin((hr-6)/12*Math.PI));sky.material.color.setHSL(.57,.6,.08+.66*day);sun.intensity=.5+2*day;amb.intensity=.25+.3*day;s.background.setHSL(.55,.12,.25+.5*day);s.environmentIntensity=.35+.45*day;
+ const al=alarmsNow();lamp.material.color.set(!on?0x222222:al.length?(t%1<.5?0xff2a1a:0x551111):0x0aac23);
+ const g=cv.getContext('2d');g.fillStyle=on?'#1d6b2a':'#0c1a0f';g.fillRect(0,0,512,160);if(on){g.fillStyle='#d8ffd0';g.font='bold 50px monospace';g.fillText(`T ${m.sT.toFixed(1)}C H${Math.round(m.sRH)}%`,22,66);g.fillText((al.length?al[0].split(/[:(]/)[0].slice(0,15).toUpperCase():`DAY ${Math.floor(m.day)+1} OK`),22,130)}lt.needsUpdate=true;r.render(s,c)};
+$('msg').textContent='Drag to turn. Eggs: blue = too cold, red = too hot.';
+</script></body></html>

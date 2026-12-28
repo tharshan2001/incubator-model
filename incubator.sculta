@@ -57,14 +57,17 @@ _mp = 11.5
 _nx = floor((L - 8) / _mp)
 _ny = floor((W - 8) / _mp)
 mesh = box(1.5, W - 6, 1.5, at=(-_nx*_mp/2, 0, 37)) | add(box(1.5, W - 6, 1.5), at=[(_mp*(i - _nx/2), 0, 37) for i in range(1, _nx + 1)]) | add(box(L - 6, 1.5, 1.5), at=[(0, _mp*(j - _ny/2), 38) for j in range(_ny + 1)]) | mat("wire_mesh", color=(0.55,0.56,0.57), metallic=1, roughness=0.45)
-# air path: wall, metal shield, 27 mm, heater, 10 mm, fan, then eggs. The fan pulls air over the heater.
+# air path: wall, metal shield, 27 mm, heater, 8 mm, two 90 mm fans side by side, then eggs. The fans pull air over the heater.
 hx = -L/2 + 28                 # back of heater
-fx = -L/2 + 28 + 18 + 10 + 12.5   # fan centre
+fx = -L/2 + 28 + 18 + 8 + 12.5   # fan centre
 fz = H - 85
-_blade = [box(4, 26, 10, at=(fx, 20*cos(i*2*pi/7), fz + 20*sin(i*2*pi/7)), rot=(i*360/7 + 25, 0, 0)) for i in range(7)]
-fan = box(25, 80, 80, at=(fx, 0, fz)) | bevel("sharp", 3, segs=3) | cut(cyl(34, 40, axis=x, at=(fx, 0, fz))) | add(cyl(13, 22, axis=x, at=(fx, 0, fz))) | add(union(_blade)) | add(box(4, 72, 4, at=(fx - 9, 0, fz))) | mat("fan", color=(0.02,0.02,0.025), metallic=0, roughness=0.5)
+fy = 47                        # each fan sits this far either side of centre
+_blade = [box(4, 30, 11, at=(fx, 23*cos(i*2*pi/7), fz + 23*sin(i*2*pi/7)), rot=(i*360/7 + 25, 0, 0)) for i in range(7)]
+_fan1 = box(25, 90, 90, at=(fx, 0, fz)) | bevel("sharp", 3, segs=3) | cut(cyl(39, 40, axis=x, at=(fx, 0, fz))) | add(cyl(14, 22, axis=x, at=(fx, 0, fz))) | add(union(_blade)) | add(box(4, 82, 4, at=(fx - 9, 0, fz)))
+fans = _fan1 | move(0, -fy, 0) | add(_fan1 | move(0, fy, 0)) | mat("fan", color=(0.02,0.02,0.025), metallic=0, roughness=0.5)
 heater = box(6, 60, 40, at=(hx + 3, 0, fz)) | bevel("sharp", 1.2, segs=2) | add(box(12, 60, 2), at=[(hx + 12, 0, fz - 18 + 6*i) for i in range(7)]) | mat("ptc_heater", color=(0.72,0.72,0.74), metallic=1, roughness=0.4)
 heat_shield = box(1, 110, 100, at=(-L/2 + 5, 0, fz)) | mat("shield", color=(0.75,0.75,0.77), metallic=1, roughness=0.35)
+outlet_probe = cyl(3, 24, at=(fx + 12.5 + 7, 22, fz + 12)) | mat("ds18b20", color=(0.62,0.62,0.64), metallic=1, roughness=0.3)   # DS18B20 in the air leaving one fan
 safety_probe = cyl(3, 24, at=(40, -W/2 + 3, zp + 20)) | mat("w1209_probe", color=(0.62,0.62,0.64), metallic=1, roughness=0.3)
 sensor = box(24, 8, 18, at=(0, -W/2 + 4, zp + 20)) | bevel("sharp", 1.5, segs=2) | mat("sht31", color=(0.01,0.18,0.06), metallic=0, roughness=0.45)
 
@@ -77,9 +80,14 @@ assert clearance(egg_envelope, mesh) > 3, "eggs hit floor mesh"
 assert clearance(egg_envelope, lid) > 3, "eggs hit lid"
 assert clearance(egg_envelope, body) > 3, "eggs hit wall"
 assert clearance(egg_envelope, heater) > 40, "heater too close to eggs"
-assert clearance(egg_envelope, fan) > 10, "eggs too close to fan"
-assert clearance(tray, fan) > 10, "tray too close to fan"
+assert clearance(egg_envelope, fans) > 10, "eggs too close to fan"
+assert clearance(tray, fans) > 10, "tray too close to fan"
 assert clearance(heater, body) > 25, "heater too close to foam"
+assert clearance(fans, body) > 20, "fans too close to foam"
+assert clearance(fans, heater) > 5, "fans hit heater"
+assert clearance(egg_envelope, outlet_probe) > 3, "eggs hit fan outlet probe"
+assert clearance(tray, outlet_probe) > 3, "tray hits fan outlet probe"
+assert clearance(outlet_probe, fans) > 1, "outlet probe hits fan"
 assert fx - 12.5 + L/2 > 40, "no air gap behind fan"
 assert clearance(motor, body) >= 0.5, "motor must sit outside the box"
 assert clearance(motor_shaft, body) > 1, "motor shaft rubs the wall"
